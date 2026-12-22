@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FixMyPDF Pages</title>
+<meta name="claude:search" content="FixMyPDF Pages is a black PDF page viewer. Choose a PDF, move between pages with arrows, rotate a page, and save the file with Done.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Londrina+Solid:wght@400;900&family=Noto+Sans+Devanagari:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--acc:#ffd60a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px 'Londrina Solid',system-ui,sans-serif;display:flex;flex-direction:column}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px;border-bottom:2px solid #333;font-weight:900;font-size:21px}
+main{flex:1;min-height:0;margin:14px;border:2px solid #444;border-radius:12px;display:flex;align-items:center;justify-content:center;padding:8px}
+canvas{max-width:100%;max-height:100%}
+nav{display:flex;gap:12px;padding:0 14px 6px}
+button,.pick{font:inherit;color:var(--ink);background:none;border:2px solid var(--ink);border-radius:10px;min-height:54px;min-width:64px;cursor:pointer}
+#done{margin-left:auto;padding:0 28px;background:var(--acc);border-color:var(--acc);color:var(--bg);font-weight:900}
+.pick{display:flex;align-items:center;padding:0 24px;background:var(--acc);border-color:var(--acc);color:var(--bg)}
+[hidden]{display:none!important}
+a{color:var(--ink)}
+summary{list-style:none;cursor:pointer;font-size:28px;padding:0 8px}
+.menu{position:absolute;right:14px;z-index:2;background:var(--bg);border:2px solid var(--acc);border-radius:10px;padding:14px;display:grid;gap:14px;font-size:13px}
+h1{font-size:17px;border:2px solid var(--ink);border-radius:40px;padding:10px 26px;margin:14px auto 0}
+article{flex:1;min-height:0;overflow-y:auto;padding:16px;font:16px/1.6 system-ui,sans-serif}
+article h2{font:900 20px 'Londrina Solid',system-ui,sans-serif}
+#msg{margin:0;padding:4px 14px 12px;font-size:12px;min-height:30px}
+.page{position:relative;flex:none;background:#fff}
+.page canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none}
+.hit{position:absolute;border:0;outline:0;-webkit-tap-highlight-color:transparent;background:none;min-height:0;min-width:0;padding:0;border-radius:3px;cursor:text}
+dialog{width:100%;max-width:640px;margin:auto auto 0;padding:14px;border:2px solid #444;border-radius:12px 12px 0 0;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#000a}
+textarea{width:100%;height:34vh;padding:12px;border:2px solid #444;border-radius:12px;resize:none}
+.row{display:flex;gap:8px;margin-top:10px}.row button{font-size:12px;padding:0 12px;min-width:0}#ok{margin-left:auto;background:var(--acc);border-color:var(--acc);color:var(--bg)}
+article h2{color:#ffd60a;border-bottom:2px solid #ffd60a;padding-bottom:10px}
+article h3{font:500 15px 'Londrina Solid',system-ui,sans-serif;color:#ffd60a;margin:24px 0 6px}
+article p{margin:8px 0}
+body,button,.pick,article,article h2,article h3{font-family:'Londrina Solid',system-ui,sans-serif;letter-spacing:.3px}
+header{font-size:34px}
+h1{font-size:25px}
+button,.pick,.row button{font-size:22px}
+#msg{font-size:17px}
+.menu{font-size:26px;gap:18px;min-width:240px}
+.menu a{text-decoration:none}
+article{font-size:20px;line-height:1.5}
+article h2{font-size:34px}
+article h3{font-size:25px;font-weight:400}
+#nav,.row{flex-wrap:wrap;gap:8px}#nav button{min-width:52px}
+</style>
+</head>
+<body>
+<header><a href="#" style="text-decoration:none">FixMyPDF</a>
+<details id="menu"><summary aria-label="Menu">⋮</summary><div class="menu"><a href="#about">About</a><a href="#contact">Contact</a><a href="#privacy">Privacy Policy</a><a href="#terms">Terms and Conditions</a><a href="#disclaimer">Disclaimer</a><a href="#cookies">Cookie Policy</a><a href="#acceptable-use">Acceptable Use</a><a href="#copyright">Copyright Policy</a></div></details></header>
+<h1 id="pill">Edit PDF</h1>
+<article id="legal" hidden></article>
+<input id="file" type="file" accept="application/pdf" hidden>
+<main id="main"><label class="pick" id="pick" for="file">SELECT PDF</label><div class="page" id="page" hidden></div></main>
+<nav id="nav" hidden><button id="prev" aria-label="Previous page">←</button><button id="next" aria-label="Next page">→</button><button id="rot" aria-label="Rotate page">⟳</button><button id="cut">Crop</button><button id="done">Done</button></nav>
+<p id="msg" role="status"></p>
+<footer style="text-align:center;padding:8px 14px 12px;font-size:16px;color:#aaa;border-top:2px solid #333">Official website FixMyPDF.<br>© 2026 FixMyPDF. All rights reserved.</footer>
+<dialog id="dlg" aria-label="Edit text">
+<canvas id="crop" aria-label="Original text" style="display:block;max-width:100%;max-height:18vh;margin:0 auto 10px;border-radius:8px"></canvas>
+<textarea style="height:26vh" id="ta" spellcheck="false"></textarea>
+<div class="row"><button id="ocr">Read Hindi</button><button id="selall">Select all</button><button id="cancel">Cancel</button><button id="ok" class="pri">OK</button></div>
+</dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),say=t=>$('msg').textContent=t;
+const fam={Helvetica:'Helvetica,Arial,"Noto Sans Devanagari",sans-serif',Times:'"Times New Roman",serif',Courier:'"Courier New",monospace'};
+let bytes,name,pages=[],blocks=[],hist=[],cur,dl,n=1,turn={};
+window.claude?.use?.('downloads').then(d=>dl=d);
+const L={
+about:['About Us','Welcome to FixMyPDF, an easy online tool for correcting text in PDF documents.','#What we do','FixMyPDF lets you open a PDF, tap the text you want to change, rewrite it and save the updated file.','#Our aim','We want small corrections, such as a spelling mistake or an old date in your own document, to be quick and simple on any phone or computer.','#Features','No account or sign-up. Free to use. Page-by-page viewing and rotation.','#Please note','Scanned PDFs cannot be edited, and edited text may not match the original exactly.'],
+contact:['Contact Us','Thank you for visiting FixMyPDF. We truly respect your feedback, ideas and suggestions.','#Support','We are sorry, but we are currently unable to accept messages or offer personal support. No email, phone or chat service is available.','#Common help','If a PDF does not open, check that it is not password-protected or damaged. If text cannot be tapped, the page may be a scanned image. Reloading the page may also help.'],
+privacy:['Privacy Policy','This policy explains how information is handled when you use FixMyPDF.','#1. Your documents','Your PDF is processed inside your browser. We do not upload it to our servers, read it or keep a copy.','#2. Information we collect','We do not ask for your name, email, phone number or an account. Our own code contains no advertising or analytics.','#3. Technical data','The hosting provider and the third-party services that deliver code libraries and fonts may receive data such as your IP address, browser and device type, under their own policies.','#4. Security','Replaced text is covered, not permanently erased. Do not use this tool to hide private or sensitive information.','#5. Children','FixMyPDF does not knowingly collect personal information from children.','#6. Changes','We may update this policy. The latest version will always appear on this page.'],
+terms:['Terms and Conditions','Please read these terms. By using FixMyPDF you agree to them.','#1. Use of the service','You may use FixMyPDF for lawful purposes and only on documents you own or have permission to edit.','#2. Your responsibility','You are responsible for your files, your changes and how you use the saved documents. Keep a copy of the original.','#3. Intellectual property','The FixMyPDF name and website design belong to FixMyPDF. Your documents remain yours. Third-party software belongs to its respective owners.','#4. Availability','The service may be changed, paused or stopped at any time without notice.','#5. Liability','To the extent the law allows, FixMyPDF is not liable for any loss or damage arising from use of the website.','#6. Indemnity','You agree to be responsible for claims that arise from your misuse of the service.','#7. Governing law','These terms are governed by the laws of India.'],
+disclaimer:['Disclaimer','FixMyPDF is provided “as is”, without any warranty.','#Accuracy','We do not guarantee that fonts, colours, layout or text will match the original. Check every file before using it.','#Legal documents','Editing a document does not make it valid or official. This website does not give legal advice.','#No affiliation','FixMyPDF is not connected with any government department or official scheme.'],
+cookies:['Cookie Policy','Cookies are small files that websites store on your device.','#Our cookies','FixMyPDF’s own code does not set cookies.','#Third-party cookies','The hosting provider and third-party services may use cookies or similar technology under their own policies.','#Managing cookies','You can block or delete cookies from your browser settings.'],
+'acceptable-use':['Acceptable Use Policy','Everyone using FixMyPDF must follow these rules.','#You must not','Forge or falsely alter IDs, certificates, mark sheets, bank statements, receipts, bills or other documents.','Deceive or impersonate any person or organisation, or commit fraud.','Edit content without permission, or upload anything unlawful.','Attack, overload or misuse the website.','#Consequences','If you break these rules you must stop using the service. Misuse may be punishable by law.'],
+copyright:['Copyright Policy','© 2026 FixMyPDF. All rights reserved.','#Our content','The website’s own design and written content may not be copied without permission.','#Your content','You keep all rights in your documents. Only edit material that you have the right to change.','#Infringement','FixMyPDF does not store or publish users’ files. A complaint about the website itself may be sent to its hosting provider.']};
+function route(){
+  const k=location.hash.slice(1),p=Object.hasOwn(L,k)?L[k]:null,a=$('legal');
+  $('menu').open=false;a.hidden=!p;$('main').hidden=!!p;$('nav').hidden=!!p||!bytes;$('pill').hidden=!!p||!!bytes;$('msg').hidden=!!p;
+  if(!p&&bytes)requestAnimationFrame(draw);
+  if(p){a.innerHTML='<a href="#">← Home</a><h2>'+p[0]+'</h2>'+p.slice(1).map(t=>t[0]==='#'?'<h3>'+t.slice(1)+'</h3>':'<p>'+t+'</p>').join('')+'<small>Last updated: 22 December 2026</small>';a.scrollTop=0}
+}
+addEventListener('hashchange',route);
+const hex=c=>'#'+c.map(v=>Math.min(255,v).toString(16).padStart(2,'0')).join('');
+const near=(a,b)=>[1,3,5].reduce((s,k)=>s+Math.abs(parseInt(a.substr(k,2),16)-parseInt(b.substr(k,2),16)),0)<70;
+function colors(ctx,x,y,w,h){
+  const d=ctx.getImageData(x,y,Math.max(1,w),Math.max(1,h)).data,all=[];
+  for(let k=0;k<d.length;k+=4)all.push([d[k],d[k+1],d[k+2]]);
+  const top=list=>{const m={};let best,n=0;for(const c of list){const key=c.map(v=>v>>4).join();const e=m[key]||=[0,c];if(++e[0]>n){n=e[0];best=e[1]}}return best};
+  const bg=top(all)||[255,255,255],dif=c=>Math.abs(c[0]-bg[0])+Math.abs(c[1]-bg[1])+Math.abs(c[2]-bg[2]);
+  const max=all.reduce((m,c)=>Math.max(m,dif(c)),0);
+  return [hex(max?top(all.filter(c=>dif(c)>=max*.75)):[0,0,0]),hex(bg)];
+}
+
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  say('Opening PDF…');
+  try{
+    const data=new Uint8Array(await f.arrayBuffer());
+    const doc=await pdfjsLib.getDocument({data:data.slice()}).promise;
+    const P=[],B=[];
+    for(let n=0;n<doc.numPages;n++){ // read each page
+      say(`Page ${n+1} / ${doc.numPages}`);
+      const p=await doc.getPage(n+1),vp=p.getViewport({scale:1}),r=p.getViewport({scale:2});
+      const cv=document.createElement('canvas');cv.width=r.width;cv.height=r.height;
+      const ctx=cv.getContext('2d',{willReadFrequently:true});
+      await p.render({canvasContext:ctx,viewport:r}).promise;
+      P.push({vp,cv});
+      const tc=await p.getTextContent(),lines=[];
+      // collect the PDF's own letters for each embedded font
+      const ops=await p.getOperatorList().catch(()=>({fnArray:[],argsArray:[]}));let f='';
+      ops.fnArray.forEach((fn,k)=>{
+        const a=ops.argsArray[k];
+        if(fn===pdfjsLib.OPS.setFont)f=a[0];
+        else if(fn===pdfjsLib.OPS.showText){
+          let o;try{o=p.commonObjs.get(f)}catch(_){return}
+          if(o.missingFile||o.isType3Font)return;
+          for(const g of a[0])if(g&&g.unicode&&g.fontChar)(glyphs[f]||={})[g.unicode]=g.fontChar;
+        }
+      });
+      for(const t of tc.items){
+        if(!t.str.trim())continue;
+        const m=pdfjsLib.Util.transform(vp.transform,t.transform);
+        if(Math.abs(m[1])>.1||m[0]<=0)continue;
+        const size=Math.hypot(m[2],m[3]),x=m[4],base=m[5],w=t.width;
+        let fn='';try{fn=p.commonObjs.get(t.fontName).name}catch(_){}
+        const sf=tc.styles[t.fontName]?.fontFamily||'';
+        const [color,bg]=colors(ctx,(x-1)*2,(base-size*.95)*2,(w+2)*2,size*2.5);
+        const i={t:t.str,x,base,w,size,color,bg,
+          font:/times|roman/i.test(fn)||sf==='serif'?'Times':/courier|mono/i.test(fn+sf)?'Courier':'Helvetica',
+          bold:/bold|black/i.test(fn),ital:/italic|oblique/i.test(fn)};
+        i.f=t.fontName;
+        const raw=/[\u0900-\u097f]/.test(i.t)?0:rawWidth(i,i.t,size);
+        i.sx=raw?Math.min(1.35,Math.max(.7,w/raw)):1;
+        const l=lines.at(-1),gap=l?x-l.x-l.w:0;
+        if(l&&Math.abs(base-l.base)<size*.3&&gap>-size&&gap<size*1.2&&near(color,l.color)&&near(bg,l.bg)&&i.bold===l.bold){
+          l.t+=(gap>size*.15&&!/\s$/.test(l.t)?' ':'')+i.t;l.w=x+w-l.x;
+        }else lines.push(i);
+      }
+      for(const l of lines)l.t=l.t.normalize('NFC')
+        .replace(/\u094d\s+(?=[\u0915-\u0939\u0958-\u095f])/g,'\u094d')
+        .replace(/\s+(?=[\u0901-\u0903\u093c\u093e\u0940-\u094d])/g,'')
+        .replace(/(^|\s)\u093f\s*([\u0915-\u0939\u0958-\u095f]\u093c?)/g,'$1$2\u093f');
+      lines.sort((a,b)=>a.base-b.base||a.x-b.x);
+      const own=[];
+      for(const l of lines){
+        const b=own.findLast(b=>{const z=b.lines.at(-1),d=l.base-z.base;
+          return d>l.size*.7&&d<l.size*1.8&&l.bold===z.bold&&l.x<z.x+z.w+l.size&&z.x<l.x+l.w+l.size&&Math.abs(l.size-z.size)<l.size*.15&&near(l.color,z.color)&&near(l.bg,z.bg)});
+        if(b)b.lines.push(l);else own.push({p:n,lines:[l]});
+      }
+      for(const b of own){
+        b.right=Math.max(...b.lines.map(l=>l.x+l.w));
+        if(b.lines.length<2){
+          const l=b.lines[0],nx=lines.filter(o=>o.x>l.x+l.w&&Math.abs(o.base-l.base)<l.size).map(o=>o.x-4);
+          b.right=Math.min(vp.width-Math.min(l.x,30),...nx);b.right=Math.max(b.right,l.x+l.w);
+        }
+        b.text=b.orig=b.lines.map(l=>l.t).join('\n');B.push(b);
+      }
+    }
+    bytes=data;name=f.name;pages=P;blocks=B;hist=[];n=1;turn={};
+    $('pick').hidden=true;$('page').hidden=false;location.hash='';route();draw();
+      }catch(_){say('Could not open the PDF. It may be password-protected or damaged.')}
+  e.target.value='';
+};
+
+const mc=document.createElement('canvas').getContext('2d');
+const fontCss=(l,s)=>`${l.ital?'italic ':''}${l.bold?700:400} ${s}px ${fam[l.font]}`;
+const glyphs={};
+// one word: the PDF's own font when it has every letter, else a similar font
+function glyphWord(l,word,s){
+  const m=glyphs[l.f],c=Array.from(word);
+  return m&&c.every(x=>m[x]&&x.codePointAt(0)<0x900)?[c.map(x=>m[x]).join(''),`${s}px "${l.f}"`]:[word,fontCss(l,s)];
+}
+function runs(l,text,s,draw){
+  let x=0;
+  text.split(' ').forEach((word,k)=>{
+    if(k)x+=s*.27;
+    const [str,font]=glyphWord(l,word,s),g=draw||mc;
+    g.font=font;if(draw)g.fillText(str,x,0);x+=g.measureText(str).width;
+  });
+  return x;
+}
+const rawWidth=(l,t,s)=>runs(l,t,s);
+const width=(t,l,s)=>runs(l,t,s)*(l.sx||1);
+function paint(g,l,x,base){g.save();g.translate(x,base);g.scale(l.sx||1,1);g.fillStyle=l.color;runs(l,l.t,l.size,g);g.restore()}
+function changes(b){
+  if(b.text===b.orig)return{mask:[],text:[]};
+  const O=b.lines,n=O.length,pitch=n>1?(O[n-1].base-O[0].base)/(n-1):O[0].size*1.3,out=[];
+  const slot=k=>O[k]||{...O[n-1],base:O[n-1].base+pitch*(k-n+1),t:null};
+  for(const para of b.text.split('\n')){
+    let o=slot(out.length),max=b.right-o.x+1,w=width(para,o,o.size);
+    if(para===o.t||w<=max*1.08){out.push({...o,t:para,max,same:para===o.t});continue}
+    let line='';
+    for(const word of para.split(' ')){
+      const next=line?line+' '+word:word;
+      if(line&&width(next,o,o.size)>max){out.push({...o,t:line,max});line=word;o=slot(out.length);max=b.right-o.x+1}else line=next;
+    }
+    out.push({...o,t:line,max});
+  }
+  return{mask:O.filter((l,k)=>!out[k]?.same),text:out.filter(l=>!l.same&&l.t)};
+}
+const box=l=>({x:l.x-1,y:l.base-l.size*.95,w:l.w+2,h:l.size*1.25});
+
+function draw(){
+  const i=n-1,pg=pages[i],el=$('page'),ov=document.createElement('canvas'),g=ov.getContext('2d');
+  el.textContent='';ov.width=pg.cv.width;ov.height=pg.cv.height;g.scale(2,2);el.append(pg.cv,ov);
+  const t=turn[n]||0,side=t%180,W=pg.vp.width,H=pg.vp.height,m=$('main');
+  const k=Math.min((m.clientWidth-20)/(side?H:W),(m.clientHeight-20)/(side?W:H));
+  Object.assign(el.style,{width:W*k+'px',height:H*k+'px',transform:`rotate(${t}deg)`,margin:side?`${(W-H)*k/2}px ${(H-W)*k/2}px`:'0'});
+  $('msg').textContent=`Page ${n} / ${pages.length}`+(blocks.length?' · Tap any text to edit':' · No editable text found in this PDF');
+    const mine=blocks.filter(b=>b.p===i),ch=mine.map(changes);
+    for(const c of ch)for(const l of c.mask){const r=box(l);g.fillStyle=l.bg;g.fillRect(r.x,r.y,r.w,r.h)}
+    for(const c of ch)for(const l of c.text)paint(g,l,l.x,l.base);
+    for(const b of mine){
+      const h=document.createElement('button'),x=Math.min(...b.lines.map(l=>l.x)),y=box(b.lines[0]).y,z=box(b.lines.at(-1));
+      h.className='hit';h.setAttribute('aria-label','Edit: '+b.text.slice(0,60));
+      Object.assign(h.style,{left:x/pg.vp.width*100+'%',top:y/pg.vp.height*100+'%',width:(Math.max(...b.lines.map(l=>l.x+l.w))-x)/pg.vp.width*100+'%',height:(z.y+z.h-y)/pg.vp.height*100+'%'});
+      h.onclick=e=>{
+        const k=e.detail?Math.min(b.lines.length-1,Math.floor(e.offsetY/h.offsetHeight*b.lines.length)):0;
+        open(b);
+        const end=b.text.split('\n').slice(0,k+1).join('\n').length;$('ta').setSelectionRange(end,end);
+      };el.append(h);
+    }
+}
+function open(b){
+  cur=b;$('ocr').textContent='Read Hindi';const l=b.lines[0],t=$('ta');t.value=b.text;
+  Object.assign(t.style,{color:l.color,background:l.bg,fontFamily:fam[l.font],fontWeight:l.bold?700:400,fontStyle:l.ital?'italic':'normal',fontSize:'17px'});
+  const c=$('crop'),x=Math.min(...b.lines.map(o=>o.x))-4,y=box(l).y-4,z=box(b.lines.at(-1)),w=Math.max(...b.lines.map(o=>o.x+o.w))+4-x,h=z.y+z.h+4-y;
+  c.width=w*2;c.height=h*2;c.getContext('2d').drawImage(pages[b.p].cv,x*2,y*2,w*2,h*2,0,0,w*2,h*2);
+  $('dlg').showModal();t.focus();
+}
+$('selall').onclick=()=>{$('ta').focus();$('ta').select()};
+$('cancel').onclick=()=>$('dlg').close();
+$('ok').onclick=()=>{
+  const v=$('ta').value;
+  if(v!==cur.text){hist.push([cur,cur.text]);cur.text=v;draw()}
+  $('dlg').close();
+};
+
+$('prev').onclick=()=>{if(n>1){n--;draw()}};
+$('next').onclick=()=>{if(n<pages.length){n++;draw()}};
+addEventListener('resize',()=>{if(bytes&&!$('main').hidden&&!$('dlg').open)draw()});
+$('rot').onclick=()=>{turn[n]=((turn[n]||0)+90)%360;draw()};
+$('done').onclick=async()=>{
+  say('Creating PDF…');
+  try{
+    const P=PDFLib,doc=await P.PDFDocument.load(bytes);
+    const rgb=h=>P.rgb(...[1,3,5].map(k=>parseInt(h.substr(k,2),16)/255));
+    const pos=(n,x,y)=>{const vp=pages[n].vp,[a,b]=vp.convertToPdfPoint(x,y);return{x:a,y:b,rotate:P.degrees(vp.rotation)}};
+    const all=blocks.map(b=>[b.p,changes(b)]);
+    for(const [n,c] of all)for(const l of c.mask){const r=box(l);doc.getPage(n).drawRectangle({...pos(n,r.x,r.y+r.h),width:r.w,height:r.h,color:rgb(l.bg)})}
+    for(const [n,c] of all)for(const l of c.text){
+      const k=5,cv=document.createElement('canvas'),g=cv.getContext('2d');
+      cv.width=Math.ceil((width(l.t,l,l.size)+l.size)*k);cv.height=Math.ceil(l.size*2*k);
+      g.scale(k,k);paint(g,l,0,l.size*1.4);
+      const img=await doc.embedPng(cv.toDataURL());
+      doc.getPage(n).drawImage(img,{...pos(n,l.x,l.base+l.size*.6),width:cv.width/k,height:cv.height/k});
+    }
+    for(const k in turn){const p=doc.getPage(k-1);p.setRotation(P.degrees((p.getRotation().angle+turn[k])%360))}
+    const data=new Blob([await doc.save()],{type:'application/pdf'}),filename=name.replace(/\.pdf$/i,'')+'-edited.pdf';
+    if(dl)await dl.save({filename,data});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click()}
+    say('Your PDF is ready.');
+  }catch(_){say('Download failed. Please try again.')}
+};
+
+// Crop: drag a box to edit only the text inside it
+let cutting=false,worker;
+document.fonts?.load('400 20px "Noto Sans Devanagari"','क').catch(()=>{});
+function cropBlock(rx,ry,rw,rh){
+  const i=n-1,found=[],split=t=>window.Intl?.Segmenter?Array.from(new Intl.Segmenter('hi').segment(t),s=>s.segment):Array.from(t);
+  for(const b of blocks.filter(b=>b.p===i&&!b.isCrop))for(const l of b.lines){
+    const mid=l.base-l.size*.35;if(mid<ry||mid>ry+rh)continue;
+    const c=split(l.t),total=rawWidth(l,l.t,l.size)||1,at=k=>k?rawWidth(l,c.slice(0,k).join(''),l.size)/total*l.w:0;
+    let a=-1,z=0;
+    c.forEach((_,k)=>{const m=l.x+(at(k)+at(k+1))/2;if(m>=rx&&m<=rx+rw){if(a<0)a=k;z=k+1}});
+    if(a>=0)found.push({...l,t:c.slice(a,z).join(''),x:l.x+at(a),w:at(z)-at(a)});
+  }
+  if(!found.length){
+    const [color,bg]=colors(pages[i].cv.getContext('2d'),rx*2,ry*2,rw*2,rh*2),size=Math.min(rh*.75,24);
+    found.push({t:'',x:rx,base:ry+size,w:rw,size,color,bg,font:'Helvetica',sx:1});
+  }
+  found.sort((a,b)=>a.base-b.base||a.x-b.x);
+  const b={p:i,isCrop:true,lines:found,right:Math.max(rx+rw,...found.map(l=>l.x+l.w))};
+  b.text=b.orig=found.map(l=>l.t).join('\n');blocks.push(b);return b;
+}
+const drawPage=draw;
+draw=function(){
+  drawPage();if(!cutting)return;
+  const el=$('page'),pad=document.createElement('div'),box=document.createElement('div');let s;
+  pad.style.cssText='position:absolute;inset:0;touch-action:none;z-index:2;cursor:crosshair';
+  box.style.cssText='position:absolute;border:2px solid #ffd60a;background:#ffd60a33;pointer-events:none';
+  pad.append(box);el.append(pad);
+  const rect=e=>[Math.min(s[0],e.offsetX),Math.min(s[1],e.offsetY),Math.abs(e.offsetX-s[0]),Math.abs(e.offsetY-s[1])];
+  pad.onpointerdown=e=>{s=[e.offsetX,e.offsetY];pad.setPointerCapture(e.pointerId)};
+  pad.onpointermove=e=>{if(!s)return;const [x,y,w,h]=rect(e);Object.assign(box.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'})};
+  pad.onpointerup=e=>{
+    if(!s)return;const r=rect(e);s=null;if(r[2]<8||r[3]<6)return;
+    const k=pages[n-1].vp.width/el.offsetWidth;
+    setCrop(false);open(cropBlock(...r.map(v=>v*k)));
+  };
+  pad.onpointercancel=()=>{s=null};
+};
+function setCrop(v){cutting=v;$('cut').textContent=v?'Cancel':'Crop';draw();if(v)$('msg').textContent='Drag a box over the text you want to edit'}
+$('cut').onclick=()=>setCrop(!cutting);
+$('dlg').addEventListener('close',()=>{if(cur.isCrop&&cur.text===cur.orig){blocks.splice(blocks.indexOf(cur),1);draw()}});
+// Hindi reader: reads the letters from the picture, so broken PDF text does not matter
+$('ocr').onclick=async()=>{
+  const btn=$('ocr'),b=cur;btn.disabled=true;btn.textContent='Reading…';
+  try{
+    if(!window.Tesseract)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{s.remove();no()};document.head.append(s)});
+    const src=$('crop'),c=document.createElement('canvas');c.width=src.width*2;c.height=src.height*2;
+    c.getContext('2d').drawImage(src,0,0,c.width,c.height);
+    const read=(async()=>{worker||=await Tesseract.createWorker('hin+eng');return (await worker.recognize(c)).data.text.trim()})();
+    const text=await Promise.race([read,new Promise((_,no)=>setTimeout(no,60000))]);
+    if(cur===b&&text)$('ta').value=text;
+    btn.textContent=text?'Read Hindi':'Nothing found';
+  }catch(_){btn.textContent='Reader unavailable'}
+  btn.disabled=false;
+};
+</script>
+</body>
+</html>
